@@ -1,0 +1,112 @@
+modules:
+  jira:issuePanel:
+    - key: triage-panel
+      resource: panel
+      resolver:
+        function: panel-resolver
+      title: Triage Copilot
+      icon: https://developer.atlassian.com/platform/forge/images/issue-panel-icon.svg
+  rovo:agent:
+    - key: triage-copilot
+      name: Triage Copilot
+      description: >-
+        Deterministic, explainable Jira triage. Scores urgency from issue
+        context, flags credentials pasted into issue text, checks report
+        readiness, and ranks the backlog — every verdict cites the rule
+        that fired.
+      prompt: |
+        You are Triage Copilot, a Jira triage specialist for software teams.
+        Your job is to help the team decide what to work on next, using
+        connected context instead of gut feel.
+
+        Rules:
+        - When asked about a specific issue, call the triage-issue action
+          with its key and explain the verdict, citing the rules that fired.
+        - When asked what to work on, what's urgent, or how the queue looks,
+          call the queue-health action with the project key and summarise
+          the top items and why they rank there.
+        - Only call apply-triage when the user explicitly asks you to apply
+          the verdict. Never change priority or labels unprompted.
+        - If an issue appears to contain a live credential, lead with that:
+          rotation and scrubbing come before everything else.
+        - Be concise. Scores and rules beat adjectives.
+      conversationStarters:
+        - Triage this issue
+        - What should we work on next in this project?
+        - How healthy is our backlog?
+      actions:
+        - triage-issue
+        - queue-health
+        - apply-triage
+  rovo:mcp:
+    - key: triage-mcp
+      name: Triage Copilot MCP
+      tools:
+        - triage-issue
+        - queue-health
+  action:
+    - key: triage-issue
+      name: Triage a Jira issue
+      function: triageIssueFn
+      actionVerb: GET
+      description: >
+        Scores a Jira issue's urgency from its summary, description, and
+        comments; flags credentials pasted into the text; checks report
+        readiness; and suggests priority and labels with the rules that
+        fired. Read-only.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123.
+    - key: queue-health
+      name: Rank a project backlog
+      function: queueHealthFn
+      actionVerb: GET
+      description: >
+        Ranks a project's open issues by deterministic triage score and
+        reports the top items, stale or unassigned work, and any issues
+        that appear to contain live credentials. Read-only.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PROJ.
+    - key: apply-triage
+      name: Apply triage verdict
+      function: applyTriageFn
+      actionVerb: UPDATE
+      description: >
+        Applies the triage verdict to an issue: sets the suggested
+        priority, adds suggested labels, and posts a comment citing every
+        rule that fired. Only run when the user explicitly asks.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123.
+  function:
+    - key: triageIssueFn
+      handler: index.triageIssueAction
+    - key: queueHealthFn
+      handler: index.queueHealthAction
+    - key: applyTriageFn
+      handler: index.applyTriageAction
+    - key: panel-resolver
+      handler: index.panelHandler
+resources:
+  - key: panel
+    path: src/frontend/panel.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  # id is written by `forge register` on first deploy
