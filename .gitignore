@@ -1,0 +1,5 @@
+node_modules/
+.env
+*.env
+.secrets/
+forge.local.yml
